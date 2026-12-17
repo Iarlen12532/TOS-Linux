@@ -2,10 +2,14 @@ package br.tos.linux;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.system.Os;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.TextView;
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
@@ -19,11 +23,11 @@ public class MainActivity extends Activity {
     super.onCreate(b);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     status = new TextView(this);
-    status.setTextSize(20);
+    status.setTextSize(18);
     status.setPadding(48, 48, 48, 48);
     setContentView(status);
     new Thread(() -> {
-      try { boot(); } catch (Exception e) { say("Erro: " + e); }
+      try { boot(); } catch (Throwable e) { say("Erro: " + e + "\n\n" + logTail()); }
     }).start();
   }
 
@@ -34,6 +38,14 @@ public class MainActivity extends Activity {
   }
 
   private void say(String s) { runOnUiThread(() -> status.setText(s)); }
+
+  private String logTail() {
+    try {
+      byte[] d = Files.readAllBytes(new File(getFilesDir(), "log.txt").toPath());
+      String s = new String(d);
+      return s.length() > 1500 ? s.substring(s.length() - 1500) : s;
+    } catch (Exception e) { return "(sem log)"; }
+  }
 
   private ProcessBuilder proot(List<String> args) {
     String lib = getApplicationInfo().nativeLibraryDir;
@@ -48,6 +60,39 @@ public class MainActivity extends Activity {
     p.redirectErrorStream(true);
     p.redirectOutput(new File(getFilesDir(), "log.txt"));
     return p;
+  }
+
+  private void extract(File tar, File root) throws Exception {
+    int n = 0;
+    byte[] buf = new byte[1 << 16];
+    try (TarArchiveInputStream t = new TarArchiveInputStream(new GzipCompressorInputStream(
+        new BufferedInputStream(new FileInputStream(tar), 1 << 16)))) {
+      TarArchiveEntry e;
+      while ((e = t.getNextTarEntry()) != null) {
+        File f = new File(root, e.getName());
+        int mode = e.getMode() & 07777;
+        if (e.isDirectory()) {
+          f.mkdirs();
+          Os.chmod(f.getPath(), mode | 0700);
+        } else if (e.isSymbolicLink()) {
+          f.getParentFile().mkdirs();
+          f.delete();
+          Os.symlink(e.getLinkName(), f.getPath());
+        } else if (e.isLink()) {
+          f.getParentFile().mkdirs();
+          f.delete();
+          Files.copy(new File(root, e.getLinkName()).toPath(), f.toPath());
+        } else if (e.isFile()) {
+          f.getParentFile().mkdirs();
+          f.delete();
+          try (OutputStream o = new FileOutputStream(f)) {
+            for (int r; (r = t.read(buf)) > 0; ) o.write(buf, 0, r);
+          }
+          Os.chmod(f.getPath(), mode | 0600);
+        }
+        if (++n % 1500 == 0) say("Instalando o sistema: " + n + " arquivos\n(alguns minutos, não feche)");
+      }
+    }
   }
 
   private void boot() throws Exception {
@@ -68,11 +113,9 @@ public class MainActivity extends Activity {
           if (i % 200 == 0) say("Baixando o sistema: " + total / 1000000 + " MB");
         }
       }
-      say("Instalando (alguns minutos, não feche)...");
+      say("Instalando o sistema...");
       root.mkdirs();
-      int r = proot(Arrays.asList("/system/bin/tar", "-xzf", tar.getPath(),
-          "-C", root.getPath())).start().waitFor();
-      if (r != 0) throw new IOException("tar falhou: " + r);
+      extract(tar, root);
       tar.delete();
       ok.createNewFile();
     }
@@ -93,7 +136,7 @@ public class MainActivity extends Activity {
     for (int i = 0; ; i++) {
       try (Socket s = new Socket("127.0.0.1", 6080)) { break; }
       catch (IOException e) {
-        if (i > 60 || !linux.isAlive()) throw new IOException("o Linux não iniciou, veja log.txt");
+        if (i > 60 || !linux.isAlive()) throw new IOException("o Linux não iniciou");
         Thread.sleep(1000);
       }
     }

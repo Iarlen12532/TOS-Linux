@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'br.tos.linux'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'br.tos.linux'
+    minSdk 28
+    targetSdk 28
+    versionCode 1
+    versionName '0.1'
+    resValue 'string', 'repo', System.getenv('GITHUB_REPOSITORY') ?: ''
+  }
+  packagingOptions { jniLibs { useLegacyPackaging true } }
+}

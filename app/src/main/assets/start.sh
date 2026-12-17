@@ -1,0 +1,17 @@
+export DISPLAY=:1 XDG_RUNTIME_DIR=/tmp/run MOZ_DISABLE_CONTENT_SANDBOX=1
+mkdir -p $XDG_RUNTIME_DIR ~/.vnc && chmod 700 $XDG_RUNTIME_DIR
+rm -rf /tmp/.X1-lock /tmp/.X11-unix/X1
+echo "$1" | vncpasswd -f > ~/.vnc/passwd && chmod 600 ~/.vnc/passwd
+Xtigervnc :1 -localhost -rfbport 5901 -SecurityTypes VncAuth -PasswordFile ~/.vnc/passwd -geometry 1600x1000 -depth 24 &
+websockify --web /usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901 &
+sleep 2
+# guarda de memória: fecha o app mais pesado antes do Android travar
+while sleep 4; do
+  livre=$(awk '/^MemAvailable/{print $2}' /proc/meminfo)
+  [ "$livre" -lt 900000 ] || continue
+  pid=$(for f in /proc/[0-9]*; do
+    awk -v p=${f#/proc/} '/^Name:/{n=$2} /^VmRSS:/{print $2, p, n}' $f/status 2>/dev/null
+  done | sort -rn | awk '$3!~/tos|^X|xf|plank|dbus|websockify|proot|bash|awk|sort/{print $2; exit}')
+  [ -n "$pid" ] && kill $pid
+done &
+exec dbus-launch --exit-with-session startxfce4

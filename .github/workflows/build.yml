@@ -34,21 +34,7 @@ jobs:
       - name: Baixar proot
         run: |
           sudo apt-get update && sudo apt-get install -y patchelf
-          R=https://packages.termux.dev/apt/termux-main
-          curl -fsSL $R/dists/stable/main/binary-aarch64/Packages -o Packages
-          for n in proot libtalloc; do
-            f=$(awk -v p="Package: $n" '$0==p{a=1} a&&/^Filename:/{print $2; exit}' Packages)
-            curl -fsSL $R/$f -o $n.deb
-            dpkg-deb -x $n.deb ext
-          done
-          U=ext/data/data/com.termux/files/usr
-          J=app/src/main/jniLibs/arm64-v8a
-          mkdir -p $J
-          cp $U/bin/proot $J/libproot.so
-          cp $U/libexec/proot/loader $J/libproot-loader.so
-          cp -L $U/lib/libtalloc.so.2 $J/libtalloc.so
-          patchelf --set-soname libtalloc.so $J/libtalloc.so
-          patchelf --replace-needed libtalloc.so.2 libtalloc.so $J/libproot.so
+          bash scripts/proot.sh
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: app/build/outputs/apk/debug/app-debug.apk }

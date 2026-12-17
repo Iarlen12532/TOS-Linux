@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
   @Override public void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    startForegroundService(new android.content.Intent(this, KeepAlive.class));
     status = new TextView(this);
     status.setTextSize(18);
     status.setPadding(48, 48, 48, 48);
@@ -150,6 +151,8 @@ public class MainActivity extends Activity {
       w.requestFocus();
     });
   }
+
+  @Override public void onBackPressed() { moveTaskToBack(true); }
 
   @Override protected void onDestroy() {
     if (linux != null) linux.destroy();

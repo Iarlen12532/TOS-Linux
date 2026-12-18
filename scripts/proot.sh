@@ -1,17 +1,11 @@
 #!/bin/bash
-set -e
+set -ex
 R=https://packages.termux.dev/apt/termux-main
 curl -fsSL $R/dists/stable/main/binary-aarch64/Packages -o Packages
-deps() { awk -v p="$1" '$0=="Package: "p{a=1;next} a&&/^Depends:/{print;exit} a&&/^$/{exit}' Packages | sed 's/^Depends: //; s/ ([^)]*)//g; s/ *| *[^,]*//g; s/,//g'; }
-seen=""; todo="proot"
-while [ -n "$todo" ]; do
-  set -- $todo; p=$1; shift; todo="$*"
-  case " $seen " in *" $p "*) continue;; esac
-  seen="$seen $p"
-  f=$(awk -v p="$p" '$0=="Package: "p{a=1} a&&/^Filename:/{print $2; exit}' Packages)
-  [ -n "$f" ] || continue
-  curl -fsSL "$R/$f" -o p.deb && dpkg-deb -x p.deb ext
-  todo="$todo $(deps $p)"
+for n in proot libtalloc libandroid-shmem; do
+  f=$(awk -v p="$n" '$0=="Package: "p{a=1} a&&/^Filename:/{print $2; exit}' Packages)
+  curl -fsSL "$R/$f" -o $n.deb
+  dpkg-deb -x $n.deb ext
 done
 U=ext/data/data/com.termux/files/usr
 J=app/src/main/jniLibs/arm64-v8a
@@ -22,14 +16,15 @@ queue="libproot.so"
 while [ -n "$queue" ]; do
   set -- $queue; cur=$1; shift; queue="$*"
   for need in $(patchelf --print-needed $J/$cur); do
-    [ -e "$U/lib/$need" ] || continue
-    new="lib$(echo ${need#lib} | sed 's/\.so.*//').so"
-    if [ ! -e $J/$new ]; then
-      cp -L $U/lib/$need $J/$new
-      patchelf --set-soname $new $J/$new
-      queue="$queue $new"
+    if [ -e "$U/lib/$need" ]; then
+      new="lib$(echo ${need#lib} | sed 's/\.so.*//').so"
+      if [ ! -e $J/$new ]; then
+        cp -L $U/lib/$need $J/$new
+        patchelf --set-soname $new $J/$new
+        queue="$queue $new"
+      fi
+      if [ "$need" != "$new" ]; then patchelf --replace-needed $need $new $J/$cur; fi
     fi
-    [ "$need" = "$new" ] || patchelf --replace-needed $need $new $J/$cur
   done
 done
 ls -la $J

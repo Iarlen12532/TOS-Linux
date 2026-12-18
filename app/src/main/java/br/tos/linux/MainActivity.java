@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.os.BatteryManager;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.system.Os;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -33,7 +34,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 public class MainActivity extends Activity {
-  private TextView status, battery;
+  private TextView status, battery, batteryCard;
+  private BroadcastReceiver batRx;
   private Process linux;
   private FrameLayout root;
   private WebView web;
@@ -245,15 +247,19 @@ public class MainActivity extends Activity {
     bar.addView(gear);
     root.addView(bar, new FrameLayout.LayoutParams(-2, dp(28), Gravity.TOP | Gravity.END));
 
-    registerReceiver(new BroadcastReceiver() {
+    batteryCard = tv("Bateria: ...");
+    batRx = new BroadcastReceiver() {
       @Override public void onReceive(Context c, Intent i) {
         int l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0);
         int sc = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
         int st = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
         boolean ch = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
-        battery.setText((ch ? "⚡ " : "") + (l * 100 / sc) + "%");
+        int pct = l * 100 / sc;
+        battery.setText((ch ? "⚡ " : "🔋 ") + pct + "%");
+        batteryCard.setText("Bateria: " + pct + "%" + (ch ? " (carregando)" : ""));
       }
-    }, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+    };
+    registerReceiver(batRx, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
 
     LinearLayout card = new LinearLayout(this);
     card.setOrientation(LinearLayout.VERTICAL);
@@ -266,7 +272,10 @@ public class MainActivity extends Activity {
 
     SeekBar br = new SeekBar(this);
     br.setMax(100);
-    br.setProgress(70);
+    int b0 = 180;
+    try { b0 = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS); }
+    catch (Exception e) { }
+    br.setProgress(Math.max(5, b0 * 100 / 255));
     br.setOnSeekBarChangeListener(new Sk() {
       public void onProgressChanged(SeekBar sb, int p, boolean u) {
         WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -283,7 +292,8 @@ public class MainActivity extends Activity {
         am.setStreamVolume(AudioManager.STREAM_MUSIC, p, 0);
       }
     });
-    card.addView(tv("Brilho (deste app)"));
+    card.addView(batteryCard);
+    card.addView(tv("Brilho"));
     card.addView(br);
     card.addView(tv("Volume"));
     card.addView(vol);
@@ -302,13 +312,17 @@ public class MainActivity extends Activity {
     FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(300), -2, Gravity.TOP | Gravity.END);
     cp.setMargins(0, dp(32), dp(8), 0);
     root.addView(card, cp);
-    gear.setOnClickListener(v ->
-        card.setVisibility(card.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+    gear.setPadding(dp(10), dp(4), dp(10), dp(4));
+    gear.setOnClickListener(v -> {
+      vol.setProgress(am.getStreamVolume(AudioManager.STREAM_MUSIC));
+      card.setVisibility(card.getVisibility() == View.GONE ? View.VISIBLE : View.GONE);
+    });
   }
 
   @Override public void onBackPressed() { moveTaskToBack(true); }
 
   @Override protected void onDestroy() {
+    if (batRx != null) try { unregisterReceiver(batRx); } catch (Exception e) { }
     if (linux != null) linux.destroy();
     super.onDestroy();
   }

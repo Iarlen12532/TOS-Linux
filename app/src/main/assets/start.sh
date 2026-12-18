@@ -1,4 +1,4 @@
-export DISPLAY=:1 XDG_RUNTIME_DIR=/tmp/run LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11
+export DISPLAY=:1 XDG_RUNTIME_DIR=/tmp/run LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 GSETTINGS_BACKEND=keyfile
 export MOZ_DISABLE_CONTENT_SANDBOX=1 MOZ_DISABLE_GMP_SANDBOX=1 MOZ_DISABLE_RDD_SANDBOX=1 MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1
 printf '127.0.0.1 localhost\n::1 localhost\n' > /etc/hosts
 dbus-uuidgen --ensure 2>/dev/null
@@ -17,4 +17,11 @@ while sleep 4; do
   done | sort -rn | awk '$3!~/tos|^X|xf|plank|dbus|websockify|proot|bash|awk|sort|python/{print $2; exit}')
   [ -n "$pid" ] && kill $pid
 done &
-exec dbus-launch --exit-with-session startxfce4
+eval "$(dbus-launch --sh-syntax)"
+export DBUS_SESSION_BUS_ADDRESS
+( while sleep 2; do
+  [ -f /tmp/tos-dpi ] || continue
+  d=$(cat /tmp/tos-dpi)
+  xfconf-query -c xsettings -p /Xft/DPI -n -t int -s $d && xfconf-query -c xfce4-panel -p /panels/panel-1/size -n -t uint -s $((28*d/96)) && rm -f /tmp/tos-dpi
+done ) &
+exec startxfce4

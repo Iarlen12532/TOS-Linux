@@ -6,4 +6,9 @@
   <property name="Gtk" type="empty">
     <property name="FontName" type="string" value="Inter 11"/>
   </property>
+  <property name="Xft" type="empty">
+    <property name="DPI" type="int" value="144"/>
+    <property name="Antialias" type="int" value="1"/>
+    <property name="RGBA" type="string" value="none"/>
+  </property>
 </channel>

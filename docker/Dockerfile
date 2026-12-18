@@ -6,3 +6,6 @@ RUN install -d /etc/apt/keyrings \
  && echo "deb [signed-by=/etc/apt/keyrings/mozilla.asc] https://packages.mozilla.org/apt mozilla main" > /etc/apt/sources.list.d/mozilla.list \
  && printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > /etc/apt/preferences.d/mozilla \
  && apt-get update && apt-get install -y firefox
+RUN apt-get update && apt-get install -y --no-install-recommends librsvg2-bin x11-xserver-utils \
+ && rsvg-convert -w 2560 -h 1600 -o /usr/share/backgrounds/tos.png /usr/share/backgrounds/tos.svg \
+ && apt-get clean

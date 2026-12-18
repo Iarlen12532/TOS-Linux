@@ -7,9 +7,13 @@
       <property name="position" type="string" value="p=6;x=0;y=0"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="length" type="uint" value="100"/>
-      <property name="size" type="uint" value="32"/>
+      <property name="size" type="uint" value="42"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.96"/><value type="double" value="0.96"/><value type="double" value="0.96"/><value type="double" value="0.9"/>
+      </property>
       <property name="plugin-ids" type="array">
-        <value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/><value type="int" value="4"/>
+        <value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/>
       </property>
     </property>
   </property>
@@ -19,11 +23,12 @@
       <property name="show-button-title" type="bool" value="true"/>
       <property name="show-button-icon" type="bool" value="false"/>
     </property>
-    <property name="plugin-2" type="string" value="separator">
+    <property name="plugin-2" type="string" value="tasklist">
+      <property name="grouping" type="uint" value="0"/>
+    </property>
+    <property name="plugin-3" type="string" value="separator">
       <property name="expand" type="bool" value="true"/>
       <property name="style" type="uint" value="0"/>
     </property>
-    <property name="plugin-3" type="string" value="systray"/>
-    <property name="plugin-4" type="string" value="clock"/>
   </property>
 </channel>
